@@ -13,7 +13,12 @@ StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
 TreeAMR = "91bc416d-811c-44c1-9bc4-b9c8bbdbbd08"
 TreeIOHDF5 = "49af10b2-b28a-4989-bafa-527ac30d3246"
 
+# TreeAMR 0.3 (M22, closed blocks) and the TreeIOHDF5 that takes it are on
+# branches of the checkouts beside this one, not yet released: take them
+# from there, and replace these two entries by the releases once there are.
 [sources]
+TreeAMR = {path = "../TreeAMR"}
+TreeIOHDF5 = {path = "../TreeIOHDF5"}
 IMEXRungeKutta = {rev = "main", url = "https://github.com/eschnett/IMEXRungeKutta.jl"}
 SpacetimeMetrics = {rev = "main", url = "https://github.com/eschnett/SpacetimeMetrics.jl"}
 
@@ -24,6 +29,6 @@ KernelAbstractions = "0.9.42"
 LinearAlgebra = "1.11"
 SpacetimeMetrics = "1.6"
 StaticArrays = "1"
-TreeAMR = "0.2"
+TreeAMR = "0.3"
 TreeIOHDF5 = "0.1.0"
 julia = "1.13"

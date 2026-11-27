@@ -123,7 +123,8 @@ The global amplitude of `u`, `max |u|` over the owned points of the
 working array: the indicator's reference. Computed once per flagging pass,
 outside the predicate.
 """
-field_scale(fs::FieldSet{T}) where {T} = mesh_mapreduce(abs, max, zero(T), fs; vars=1:1)
+field_scale(fs::FieldSet{T}) where {T} =
+    mesh_mapreduce(abs, max, zero(T), fs; vars=1:1, primaries=false)
 
 """
     wave_flags(fs, crit::Refinement, t) -> Vector

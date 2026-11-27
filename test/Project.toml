@@ -10,7 +10,11 @@ Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 TreeAMR = "91bc416d-811c-44c1-9bc4-b9c8bbdbbd08"
 TreeWaveGR = "24b64e38-6007-432e-a01c-abae1aa0c36c"
 
+# TreeAMR 0.3 (M22, closed blocks) is on a branch of the checkout beside
+# this one, not yet released: take it from there, and replace this entry
+# by the release once there is one.
 [sources]
+TreeAMR = {path = "../../TreeAMR"}
 SpacetimeMetrics = {rev = "main", url = "https://github.com/eschnett/SpacetimeMetrics.jl"}
 TreeWaveGR = {path = ".."}
 

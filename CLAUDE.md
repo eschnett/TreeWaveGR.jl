@@ -72,7 +72,9 @@ Metal has no `Float64`, so the device tests run in `Float32` there.
   the pull request does not get. Until that change the serial Linux cell
   did not run at all: the threaded `include` entry merged into it.
 - **The dependencies come from three places.** TreeAMR and TreeIOHDF5 are in
-  the General registry (`[compat]` `"0.2"` and `"0.1.0"`); SpacetimeMetrics
+  the General registry (`[compat]` `"0.3"` and `"0.1.0"`; until TreeAMR 0.3
+  is released, `[sources]` path entries take both from the checkouts beside
+  this one); SpacetimeMetrics
   and IMEXRungeKutta are not, and are located by `[sources]` entries
   pointing at GitHub `main`. `Pkg.add` rewrites `Project.toml` and drops comments.
   The local checkouts in `~/src/jl/` are *not* what is tested.
