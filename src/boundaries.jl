@@ -60,7 +60,12 @@ end
     dirichlet(case::WaveCase, forest, t) -> CellBoundary or nothing
 
 The Dirichlet hook at time `t`: every outer ghost point set to the case's
-exact state there, through [`exact_state`](@ref). `nothing` when the
+exact state there, through [`exact_state`](@ref). The wall plane is an own
+point of its blocks (TreeAMR 0.3, closed blocks) and is evolved, at both
+ends alike, as the low wall was under half-open ownership: prescribing it
+too (`wall = :prescribed`) gives smaller errors on the holes but lowers
+their asymptotic rate further below `q` (2.44 against 2.54 at `v = 0.6`),
+the over-specification of "Boundaries" in `CODE.md` one plane deeper. `nothing` when the
 forest has no outer face. Rebuilt at every right-hand-side evaluation with
 that evaluation's `t`; it captures only `isbits` values, so it is a kernel
 argument on any backend. The case is retyped to the forest's type first.

@@ -321,8 +321,14 @@ a new one is built after a regrid.
   turn (`even_parity`, `identity_rotation`). Auxiliary `G = 0` sets declare
   the same; nothing reads it.
 - **Every other face is outer.** `dirichlet(case, forest, t)` is a TreeAMR
-  `CellBoundary` that sets every outer ghost point, including edges, corners
-  and the vertex-centered high plane, to the exact state at time `t`. It runs
+  `CellBoundary` that sets every outer ghost point, including edges and
+  corners, to the exact state at time `t`. Under TreeAMR 0.3's closed
+  blocks the wall plane is an own point of its blocks at both ends, and
+  is evolved, as the low wall was before. Prescribing it as well (`wall
+  = :prescribed`) was measured: smaller errors, lower rates on the holes
+  (`v = 0.6` at `N = 16, 24, 32`: 2.44 against 2.54 evolved, and 2.66
+  on TreeAMR 0.2's half-open blocks), the over-specification below one
+  plane deeper. It runs
   as a kernel on any backend. It goes to every ghost fill, to `regrid!`, and
   to `adapt_to_initial_data!`.
 
@@ -351,6 +357,14 @@ TreeExcision's subject.
 IMEXRungeKutta's explicit `RK4` with fixed steps (`wave_integrator`,
 `wave_solve`). The stage arithmetic runs by block owner through
 `state_partition`, so a run is bit-identical at every thread count.
+
+`wave_solve` and the driver's chunks return the state **settled**
+(`settle!`): scattered, filled with the Dirichlet hook and gathered
+back. A block holds both face planes (TreeAMR 0.3), so a point on a
+block face has a copy on every block holding it, which the integrator
+carries along with its own stencil and only a fill makes one number.
+Errors, norms, regrids and
+checkpoints read the settled state.
 
 `wave_steps(p, t0, t1; cfl = 1/4)` sizes the step by
 `dt ≤ cfl · h_min / λ`, where `λ = max_speed(p, t0)` is the largest

@@ -133,7 +133,7 @@ function evolve!(::Type{T}, case::WaveCase{D}; N::Integer, roots, q::Integer=4, 
         # allocated for (`integ` is reset with `p` after a regrid).
         integ = wave_integrator(p, u, t, stop, nsteps; alias_u0=true, reuse=integ)
         IRK.solve!(integ)
-        u = integ.u
+        u = settle!(p, integ.u, stop)
         t = stop
         nsteps_total += nsteps
         row = chunk_record(p, u, t, c, nsteps)
@@ -174,8 +174,8 @@ function regrid_buffer(::Type{T}, buffer, case, refinement, chunk; N, roots, q,
     return refinement_buffer(forest, refinement.maxlevel_cap, travel)
 end
 
-# One chunk's record: the state's error against the exact solution and its
-# norm, as `Float64`s, and the mesh's size. The exact state is formed in the
+# One chunk's record: the (settled) state's error against the exact
+# solution and its norm, as `Float64`s, and the mesh's size. The exact state is formed in the
 # working array, which is then refilled from `u`, ghosts and all: the
 # observer, the regrid's criterion and the caller of `evolve!` read the
 # working array, and must find the evolved state there, not the exact one.

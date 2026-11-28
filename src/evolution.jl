@@ -59,8 +59,8 @@ end
 # evaluates here are at the positions the sampled set was filled at. Every
 # field set here is vertex-centered, where TreeAMR's offset is `one(h)`.
 @inline function point_position(origin, h, I, ::Val{D}) where {D}
-    off = one(h)
-    return ntuple(d -> origin[d] + (I[d] - off) * h, Val(D))
+    lo, B = origin
+    return ntuple(d -> TreeAMR.nodeposition(lo[d], h, B[d], I[d], 1, nothing), Val(D))
 end
 
 @kernel function wave_rhs_kernel!(du, @Const(work), cwork, bg, @Const(origins),
@@ -152,7 +152,11 @@ function WaveProblem(fs::FieldSet{T,D}, schedule::GhostSchedule, case;
     else
         nothing
     end
-    origins = to_backend(backend, block_origins(fs.forest, T))
+    # Per block its patch's low corner and integer corner, from which
+    # `point_position` forms a position as TreeAMR does (`nodeposition`), so
+    # that the copies of a shared point (TreeAMR 0.3) sit at one position.
+    origins = to_backend(backend, collect(zip(block_lows(fs.forest, T),
+                                              block_bases(fs.forest))))
     spacings = to_backend(backend, block_spacings(fs.forest, T))
     DISS = !iszero(case.ε)
     return WaveProblem{T,D,fs.G,Int(q),DISS,typeof(fs),typeof(schedule),typeof(case),
@@ -231,7 +235,7 @@ function max_speed(p::WaveProblem{T,D}, t) where {T,D}
     cwork = p.cfs === nothing ? nothing : p.cfs.work
     map_blocks!(speed_kernel!, fs, statearray(λ, fs), cwork, p.case.background,
                 p.origins, p.spacings, convert(T, t), Val(D))
-    return mesh_mapreduce(identity, max, zero(T), fs, λ; vars=1:1)
+    return mesh_mapreduce(identity, max, zero(T), fs, λ; vars=1:1, primaries=false)
 end
 
 """
