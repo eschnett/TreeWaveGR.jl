@@ -1,6 +1,6 @@
 name = "TreeWaveGR"
 uuid = "24b64e38-6007-432e-a01c-abae1aa0c36c"
-version = "0.1.0"
+version = "0.1.1"
 authors = ["Erik Schnetter <schnetter@gmail.com>"]
 
 [deps]
@@ -24,6 +24,6 @@ KernelAbstractions = "0.9.42"
 LinearAlgebra = "1.11"
 SpacetimeMetrics = "1.6"
 StaticArrays = "1"
-TreeAMR = "0.3"
-TreeIOHDF5 = "0.2"
+TreeAMR = "0.3.3"
+TreeIOHDF5 = "0.2.2"
 julia = "1.13"

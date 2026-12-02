@@ -72,9 +72,8 @@ Metal has no `Float64`, so the device tests run in `Float32` there.
   the pull request does not get. Until that change the serial Linux cell
   did not run at all: the threaded `include` entry merged into it.
 - **The dependencies come from three places.** TreeAMR and TreeIOHDF5 are in
-  the General registry (`[compat]` `"0.3"` and `"0.1.0"`; until TreeAMR 0.3
-  is released, `[sources]` path entries take both from the checkouts beside
-  this one); SpacetimeMetrics
+  the General registry (`[compat]` `"0.3.3"`, the first with
+  `isunified`, and `"0.2.2"`, the first to accept it); SpacetimeMetrics
   and IMEXRungeKutta are not, and are located by `[sources]` entries
   pointing at GitHub `main`. `Pkg.add` rewrites `Project.toml` and drops comments.
   The local checkouts in `~/src/jl/` are *not* what is tested.
@@ -92,6 +91,12 @@ Metal has no `Float64`, so the device tests run in `Float32` there.
   (`check_wave_equation`), which catches what the metric cannot show: a
   wave number along a dropped axis, or a boost of boost-invariant Minkowski
   along one.
+- **Every stored state is unified** (TreeAMR's rule, Erik, 2026-12-01;
+  `CODE.md`, "Every state is unified"). A new code path that writes a
+  state — a right-hand side, initial data, a perturbation, a limiter
+  that fired, a regrid — ends with `unify!(u, fs, schedule)`. Do not
+  settle or unify before a read instead. `test/unified_tests.jl` fails at
+  once on a path that forgets.
 - **Dirichlet on every ghost over-specifies the outgoing modes.** The RHS at
   the exact state converges at `q`; a long run converges at `q − 1`. Keep
   convergence runs short or periodic (`CODE.md`, "Boundaries").

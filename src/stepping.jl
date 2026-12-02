@@ -61,31 +61,15 @@ end
 """
     wave_solve(p::WaveProblem, u, t0, t1, nsteps) -> u1
 
-`nsteps` fixed `RK4` steps from `t0` to `t1`; returns the final state,
-settled ([`settle!`](@ref)). `u` is not modified.
+`nsteps` fixed `RK4` steps from `t0` to `t1`; returns the final state.
+`u` is not modified. A unified `u` gives a unified result, since
+[`wave_rhs!`](@ref) unifies every `du` (`CODE.md`, "Every state is
+unified").
 """
 function wave_solve(p::WaveProblem, u, t0, t1, nsteps::Integer)
     integ = wave_integrator(p, u, t0, t1, nsteps)
     IRK.solve!(integ)
-    return settle!(p, integ.u, t1)
-end
-
-"""
-    settle!(p::WaveProblem, u, t) -> u
-
-The state `u` at time `t` as the mesh sees it: scattered, filled with the
-Dirichlet hook at `t` and gathered back. A block holds both face planes
-(TreeAMR 0.3), so a point on a block face has a copy on every block
-holding it, which the integrator carries along with its own right-hand
-side and which only a fill makes one number again.
-Whatever reads a state — an error, a norm, a regrid, a checkpoint — reads
-it settled.
-"""
-function settle!(p::WaveProblem{T}, u, t) where {T}
-    scatter!(p.fs, u)
-    fill_ghosts!(p.fs, p.schedule; boundary=_dirichlet(p.case, p.fs.forest, T(t)))
-    gather!(u, p.fs)
-    return u
+    return integ.u
 end
 
 """

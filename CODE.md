@@ -23,6 +23,7 @@ lists the holes as a ladder: static, then spinning, then moving.
 - [The right-hand side](#the-right-hand-side)
 - [Boundaries](#boundaries)
 - [Time integration](#time-integration)
+- [Every state is unified](#every-state-is-unified)
 - [Cases](#cases)
 - [Extension points](#extension-points)
 - [Refinement and the driver](#refinement-and-the-driver)
@@ -358,14 +359,6 @@ IMEXRungeKutta's explicit `RK4` with fixed steps (`wave_integrator`,
 `wave_solve`). The stage arithmetic runs by block owner through
 `state_partition`, so a run is bit-identical at every thread count.
 
-`wave_solve` and the driver's chunks return the state **settled**
-(`settle!`): scattered, filled with the Dirichlet hook and gathered
-back. A block holds both face planes (TreeAMR 0.3), so a point on a
-block face has a copy on every block holding it, which the integrator
-carries along with its own stencil and only a fill makes one number.
-Errors, norms, regrids and
-checkpoints read the settled state.
-
 `wave_steps(p, t0, t1; cfl = 1/4)` sizes the step by
 `dt ≤ cfl · h_min / λ`, where `λ = max_speed(p, t0)` is the largest
 characteristic speed over the owned points. `max_speed` is a kernel plus
@@ -373,6 +366,50 @@ characteristic speed over the owned points. `max_speed` is a kernel plus
 
 RK4's stage order is one. A solution whose boundary data depend on time is
 therefore not integrated exactly, even when it is polynomial in `t`.
+
+## Every state is unified
+
+TreeAMR's rule (Erik, 2026-12-01; TreeAMR's `docs/src/unified.md`):
+**every state this package stores is unified at all times** — every copy
+of a shared point holds its primary's value, bit for bit. A block holds
+both face planes (TreeAMR 0.3), so a point on a block face has a copy on
+every block holding it: at a coarse-fine face, a same-level face, across
+a periodic wrap, on a reflecting face or the rotating seam, and on the
+outer wall plane, which is evolved. An integrator moves each copy with
+its own block's right-hand side, and the fill makes them one number only
+in the working array, so without the rule the copies in `u` drift apart
+and anything reading `u` directly reads stale ones.
+
+It is kept by one call after every write of a state:
+
+- **`wave_rhs!` ends with `unify!(du, fs, schedule)`.** RK4 forms only
+  pointwise linear combinations of `u` and the stages, so a unified `u`
+  stays unified, exactly. A right-hand side assembled from
+  `prepare_rhs!`/`launch_rhs!` (an excision pass) ends with the same
+  call, after everything it writes into `du`.
+- **Initial data.** `exact_statevector` and `evolve!` unify after
+  `gather!`: the copies across a periodic wrap sit at different positions,
+  so the exact data there differ by rounding.
+- **A regrid** rebuilds the schedule, gathers and unifies. The hook
+  prescribes no wall plane, so `unify!` does what a fill would.
+- **A restart** unifies the loaded state, which changes no bit of a
+  checkpoint written under the rule.
+
+`settle!` (scatter, fill with the hook, gather), which `wave_solve` and the
+driver applied to the state before every read, is gone: the state the
+integrator returns is already unified, and the primaries — all that the
+right-hand side, the norms and the errors read — are unchanged by it.
+`test/unified_tests.jl` checks the rule with TreeAMR's `isunified` (0.3.3),
+with zero tolerance, after every step on every kind of face above, and the
+driver's state across regrids.
+The state is vertex-centered, so a coarse copy is an injection and the
+check needs no tolerance.
+
+Measured when the rule came in: the states are bit for bit the settled
+states of before — a periodic and an outer-faced run on the two-level
+mesh, and the adaptive pulse run with its regrids, `u` and records
+alike. `unify!(du)` costs 0.6–1.5 ns per point on the hole box of
+`bench/rhs.jl` at 8 threads, 1–3 % of `wave_rhs!`.
 
 ## Cases
 
@@ -452,8 +489,8 @@ is TreeGH's and TreeHydro's chunk loop:
   3. The observer.
   4. A regrid. This means `scatter!`, a ghost fill with the Dirichlet hook,
      the flags, and `regrid!` with the hook. After a move, the schedule, the
-     state vector and the problem (with its sampled coefficients) are
-     rebuilt.
+     state vector (gathered and unified) and the problem (with its sampled
+     coefficients) are rebuilt.
   5. A checkpoint.
 - **Chunk end times** are `c · chunk`, or `t_end` for the last, computed and
   never accumulated.

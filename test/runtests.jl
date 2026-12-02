@@ -21,6 +21,7 @@ using TreeWaveGR
     include("evolution_tests.jl")
     include("hole_tests.jl")
     include("driver_tests.jl")
+    include("unified_tests.jl")
     include("type_tests.jl")
     include("device_tests.jl")
     include("threading_tests.jl")
