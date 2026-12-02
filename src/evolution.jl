@@ -185,6 +185,10 @@ end
 
 The second half: the right-hand-side kernel over every owned point, writing
 `du` in state layout from the working array [`prepare_rhs!`](@ref) filled.
+The copies of a shared point in `du` are each their own block's, and not
+yet one number: a right-hand side assembled from the two halves ends with
+`unify!(du, p.fs, p.schedule)`, as [`wave_rhs!`](@ref) does, after anything
+else it writes into `du` (`CODE.md`, "Every state is unified").
 """
 function launch_rhs!(du, p::WaveProblem{T,D,G,q,DISS}, t) where {T,D,G,q,DISS}
     cwork = p.cfs === nothing ? nothing : p.cfs.work
@@ -202,10 +206,15 @@ authoritative and never written; the working array is scratch, refreshed at
 every call, so the right-hand side is a pure function of `(u, t)`. With
 homogeneous boundary data (a periodic or reflecting domain) it is linear in
 `u`, which is what an eigenvalue study of the semi-discrete operator needs.
+
+It ends by unifying `du`: every copy of a shared point takes its primary's
+value. So a state that starts unified stays unified, bit for bit, under
+the integrator (`CODE.md`, "Every state is unified").
 """
 function wave_rhs!(du, u, p::WaveProblem, t)
     prepare_rhs!(p, u, t)
     launch_rhs!(du, p, t)
+    unify!(du, p.fs, p.schedule)
     return du
 end
 

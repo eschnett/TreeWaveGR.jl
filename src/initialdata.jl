@@ -233,16 +233,20 @@ fill_exact!(fs::FieldSet{T}, case::WaveCase, t) where {T} =
     fill_by_coordinates!(exact_callback(retype(T, case), t), fs)
 
 """
-    exact_statevector(fs, case, t) -> u
+    exact_statevector(fs, case, t, schedule = UnifySchedule(fs)) -> u
 
-The case's exact state at time `t` as a state vector of `fs`. Overwrites
-`fs`'s working array.
+The case's exact state at time `t` as a state vector of `fs`, unified with
+`schedule` (a `GhostSchedule` of `fs`, or a `UnifySchedule`). The copies of
+a point across a periodic wrap sit at different positions, so the exact
+state there differs by rounding until it is unified (`CODE.md`, "Every
+state is unified"). Pass the schedule you hold: the default builds one.
+Overwrites `fs`'s working array.
 """
-function exact_statevector(fs::FieldSet, case::WaveCase, t)
+function exact_statevector(fs::FieldSet, case::WaveCase, t, schedule=UnifySchedule(fs))
     fill_exact!(fs, case, t)
     u = statevector(fs)
     gather!(u, fs)
-    return u
+    return unify!(u, fs, schedule)
 end
 
 """
@@ -263,10 +267,10 @@ function wave_errors(::Type{T}, case::WaveCase; N::Integer, roots, q::Integer=4,
     fs = state_fieldset(forest, q; backend=backend)
     p = WaveProblem(fs, GhostSchedule(fs, wave_operators(q)), case; q=q,
                     coefficients=coefficients)
-    u0 = exact_statevector(fs, case, 0)
+    u0 = exact_statevector(fs, case, 0, p.schedule)
     nsteps = wave_steps(p, 0, t_end; cfl=cfl)
     u1 = wave_solve(p, u0, 0, t_end, nsteps)
-    ex = exact_statevector(fs, case, t_end)
+    ex = exact_statevector(fs, case, t_end, p.schedule)
     err = u1 .- ex
     return (; l2=volume_weighted_norm(fs, err), linf=volume_weighted_norm(fs, err; p=Inf),
             h=minimum_spacing(T, forest), nsteps, nblocks=nblocks(fs))

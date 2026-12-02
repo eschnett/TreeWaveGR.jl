@@ -96,8 +96,11 @@ function evolve!(::Type{T}, case::WaveCase{D}; N::Integer, roots, q::Integer=4, 
             converged || @warn "The initial mesh was still changing after " *
                                "$maxpasses passes; the run starts on the last one."
         end
+        # Unified: the exact data's copies across a periodic wrap differ by
+        # rounding (`CODE.md`, "Every state is unified").
         u = statevector(fs)
         gather!(u, fs)
+        unify!(u, fs, schedule)
     else
         run = load_run(restart; backend=backend, types=types)
         run.data.q == q || throw(ArgumentError(
@@ -108,6 +111,9 @@ function evolve!(::Type{T}, case::WaveCase{D}; N::Integer, roots, q::Integer=4, 
         eltype(u) === T || throw(ArgumentError(
             "$restart holds a state of $(eltype(u)), this run is in $T"))
         schedule = GhostSchedule(fs, ops)
+        # A checkpoint written before every state was unified holds
+        # copies that drifted; on a later one this changes no bit.
+        unify!(u, fs, schedule)
         c0 = run.data.chunk
         nsteps_total, nregrids = run.data.nsteps, run.data.nregrids
         passes = run.data.passes
@@ -133,7 +139,7 @@ function evolve!(::Type{T}, case::WaveCase{D}; N::Integer, roots, q::Integer=4, 
         # allocated for (`integ` is reset with `p` after a regrid).
         integ = wave_integrator(p, u, t, stop, nsteps; alias_u0=true, reuse=integ)
         IRK.solve!(integ)
-        u = settle!(p, integ.u, stop)
+        u = integ.u
         t = stop
         nsteps_total += nsteps
         row = chunk_record(p, u, t, c, nsteps)
@@ -145,8 +151,11 @@ function evolve!(::Type{T}, case::WaveCase{D}; N::Integer, roots, q::Integer=4, 
             flags = wave_flags(fs, refinement, t)
             if regrid!(forest, fs => schedule; flags=flags, buffer=buf, boundary=boundary)
                 schedule = GhostSchedule(fs, ops)
+                # `regrid!` does not unify; the hook prescribes no wall
+                # plane, so `unify!` does what a fill would.
                 u = statevector(fs)
                 gather!(u, fs)
+                unify!(u, fs, schedule)
                 p = nothing
                 nregrids += 1
             end
@@ -174,14 +183,14 @@ function regrid_buffer(::Type{T}, buffer, case, refinement, chunk; N, roots, q,
     return refinement_buffer(forest, refinement.maxlevel_cap, travel)
 end
 
-# One chunk's record: the (settled) state's error against the exact
+# One chunk's record: the state's error against the exact
 # solution and its norm, as `Float64`s, and the mesh's size. The exact state is formed in the
 # working array, which is then refilled from `u`, ghosts and all: the
 # observer, the regrid's criterion and the caller of `evolve!` read the
 # working array, and must find the evolved state there, not the exact one.
 function chunk_record(p::WaveProblem{T}, u, t, c, nsteps) where {T}
     fs = p.fs
-    err = u .- exact_statevector(fs, p.case, t)
+    err = u .- exact_statevector(fs, p.case, t, p.schedule)
     scatter!(fs, u)
     fill_ghosts!(fs, p.schedule; boundary=_dirichlet(p.case, fs.forest, t))
     return (; chunk=c, t=tofloat64(t), nsteps, nblocks=nblocks(fs),
