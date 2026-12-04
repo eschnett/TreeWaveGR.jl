@@ -3,7 +3,9 @@
 # Opt-in: `TREEWAVEGR_TEST_BACKEND=metal` or `=cuda` runs these against that
 # device, from an environment that has the device package (`CLAUDE.md`,
 # "Commands"); unset, they run on `CPU()`, which is what CI does — the same
-# code paths, compared against themselves.
+# code paths, compared against themselves. `TREEWAVEGR_TEST_T=Float32` or
+# `=Float64` chooses the element type, `Float32` on Metal and `Float64`
+# elsewhere unless set: the gate runs both on CUDA (`jobs/gate-gpu.toml`).
 
 const DEVICE = get(ENV, "TREEWAVEGR_TEST_BACKEND", "cpu")
 if DEVICE == "metal"
@@ -14,7 +16,14 @@ end
 const DEVICE_BACKEND = DEVICE == "metal" ? Metal.MetalBackend() :
                        DEVICE == "cuda" ? CUDA.CUDABackend() : CPU()
 # Metal has no hardware `Float64`.
-const DEVICE_T = DEVICE == "metal" ? Float32 : Float64
+const DEVICE_T = let name = get(ENV, "TREEWAVEGR_TEST_T", "")
+    T = name == "Float32" ? Float32 : name == "Float64" ? Float64 :
+        isempty(name) ? (DEVICE == "metal" ? Float32 : Float64) :
+        error("TREEWAVEGR_TEST_T must be \"Float32\" or \"Float64\", got \"$name\"")
+    DEVICE == "metal" && T == Float64 &&
+        error("TREEWAVEGR_TEST_T=Float64 on Metal, which has no hardware Float64")
+    T
+end
 @info "Device tests on $DEVICE_BACKEND in $DEVICE_T"
 
 const DEVICE_CASES = [

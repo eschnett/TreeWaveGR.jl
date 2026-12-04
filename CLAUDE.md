@@ -26,21 +26,50 @@ Three rules:
 
 ## Commands
 
-Run the tests (about 2.5 minutes, nearly all compilation):
+The tests run in tiers, each within a budget, by the rules of TreeAMR's
+`TESTING.md`, which hold for every Tree* repository; `CODE.md`, "Tests",
+says what is in which tier here. The tier variable is
+`TREEWAVEGR_TEST_TIER` (`quick` unless set; `gate`, `full`). A run sizes
+itself by its core budget (`TREE_TEST_CORES`, three unless set), never
+by the machine, and takes the machine-wide test lock, waiting for it
+while another run holds it. The layout over processes, the tiers and the
+lock are TreeAMR's shared test code, `test/shared/TreeTests.jl`, which
+`runtests.jl` includes from the TreeAMR it tests against.
+
+**Before opening a pull request, run the local run**: the quick tier,
+in processes of one thread, then the thread-independence test (the
+budget is 5 min; `CODE.md`, "Tests", has the time):
 
 ```bash
-julia --project=. -e 'using Pkg; Pkg.test()'
+JULIA_NUM_PRECOMPILE_TASKS=3 julia --project=. -e 'using Pkg; Pkg.test()'
 ```
 
-With bounds checks (the RHS kernel is `@inbounds`) and threads — CI does
-both:
+One file or several, after the helpers, in one process:
 
 ```bash
-julia --project=. -e 'using Pkg; Pkg.test(; julia_args = ["--check-bounds=yes", "--threads=4"])'
+julia --project=test test/runtests.jl evolution_tests
 ```
 
 `Pkg.test` does not inherit `-t`; the thread-independence test spawns its
 own subprocess at another count either way.
+
+**Before a merge, the gate**: the gate tier on a cluster, on the pull
+request's head commit, as `jobs/gate.toml` (a CPU node: bounds-checked,
+and on threads) and `jobs/gate-gpu.toml` (the device tests on CUDA, in
+`Float64` and `Float32`). `ci/gate.sh` finds TreeAMR's script in the
+test environment, which must be instantiated, and runs it on this
+repository: it snapshots the commit, submits both and reports; with
+`--post` it sets the commit status `gate`, which a session may do on the
+head commit of a pull request it opened and nowhere else. `TESTING.md`
+is the standing answer for these jobs:
+
+```bash
+ci/gate.sh submit --site symmetry --post
+```
+
+```bash
+ci/gate.sh collect --site symmetry --post
+```
 
 Run on a GPU. No device package is a dependency, so this needs an
 environment of its own — once, then reuse it:
@@ -50,12 +79,13 @@ julia --project=/tmp/twgrgpu -e 'using Pkg; Pkg.develop(path=".")
     Pkg.add(url="https://github.com/eschnett/SpacetimeMetrics.jl", rev="main")
     Pkg.add(["Metal", "KernelAbstractions", "MultiFloats", "TreeAMR", "Test",
              "StaticArrays", "ForwardDiff", "Random", "LinearAlgebra"])'
-TREEWAVEGR_TEST_BACKEND=metal julia --project=/tmp/twgrgpu test/runtests.jl
+TREEWAVEGR_TEST_BACKEND=metal julia --project=/tmp/twgrgpu test/runtests.jl device_tests
 julia --project=/tmp/twgrgpu bench/rhs.jl --backend=metal --type=f32
 ```
 
 Unset, `TREEWAVEGR_TEST_BACKEND` runs `test/device_tests.jl` on `CPU()`.
-Metal has no `Float64`, so the device tests run in `Float32` there.
+Metal has no `Float64`, so the device tests run in `Float32` there;
+`TREEWAVEGR_TEST_T=Float32` or `Float64` chooses the type elsewhere.
 
 ## Things that will bite
 
@@ -63,14 +93,14 @@ Metal has no `Float64`, so the device tests run in `Float32` there.
   from 1.11 on 2026-10-16, for all Tree* packages: supporting the older
   versions slows development and is not useful at the moment. Do not add
   `VERSION` checks or shims for anything older.
-- **A pull request's CI runs only the Linux cells** (one and four
-  threads), without coverage; macOS and coverage run on `main`, weekly and
-  on dispatch, and Markdown-only changes and tags run nothing — two tiers,
-  the same in every Tree* repository since 2026-11-05 (TreeAMR's
-  `HISTORY.md`, "Development environment and CI", has why). So run the
-  full suite locally before opening a pull request: that is the macOS run
-  the pull request does not get. Until that change the serial Linux cell
-  did not run at all: the threaded `include` entry merged into it.
+- **A pull request and a push to `main` run the quick tier** on Linux,
+  bounds checks forced, in two jobs (the plain files, and the
+  thread-independence test); the gate tier, macOS (arm64) and coverage
+  run on a schedule, daily when `main` changed and every Monday, and
+  Markdown-only changes and tags run nothing (TreeAMR's `TESTING.md`).
+  So **run the local run before opening a pull request**, which is the
+  arm64 run the pull request does not get, **and the gate before it is
+  merged** ("Commands").
 - **The dependencies come from three places.** TreeAMR and TreeIOHDF5 are in
   the General registry (`[compat]` `"0.3.3"`, the first with
   `isunified`, and `"0.2.2"`, the first to accept it); SpacetimeMetrics

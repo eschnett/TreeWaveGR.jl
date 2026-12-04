@@ -33,14 +33,6 @@ end
     @test levels(2) != levels(0)
 end
 
-# A pulse crossing the unit square diagonally, and the criterion that tracks
-# it two levels deep.
-const PULSE_CASE = WaveCase(Background{2}(Minkowski()),
-                            PlanePulse(1.0, [1.0, 0.5, 0], 0.08, 0.3);
-                            extents=((0.0, 1.0), (0.0, 1.0)), ε=0.25)
-const PULSE_CRITERION = Refinement(Float64, Val(2); refine_tol=0.05, coarsen_tol=0.01,
-                                   maxlevel_cap=2)
-
 @testset "An adaptive run is the uniform run at the pulse, on fewer points" begin
     t_end = 1 // 4
     adaptive = evolve!(Float64, PULSE_CASE; N=8, roots=4, t_end=t_end, chunk=1 // 32,

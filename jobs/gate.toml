@@ -1,0 +1,60 @@
+# The gate (TreeAMR's TESTING.md, "Gate, on a cluster"): the gate tier of
+# the suite on one CPU node, two ways side by side, on the head commit of
+# a pull request before it is merged. `ci/gate.sh` snapshots the commit,
+# submits this spec and `jobs/gate-gpu.toml`, and posts the result as the
+# commit status `gate`; by hand:
+#
+#     simlaunch snapshot . --study <study> --rev <commit>
+#     simlaunch prepare <study> --site symmetry --spec jobs/gate.toml
+#     simlaunch submit <study> jobs/gate.toml --site symmetry
+#
+# The budget is ten minutes of run time; the job asks for twenty, since a
+# short job is backfilled sooner. Each run sizes itself by its
+# `TREE_TEST_CORES` (`test/test_groups.jl`). TreeWaveGR has no MPI test,
+# so there is no third run.
+name = "gate"
+description = "TreeWaveGR's gate tier: bounds-checked at one thread, and on threads"
+env = "test"
+mode = "parallel"
+
+[vars]
+TREEWAVEGR_TEST_TIER = "gate"
+
+[site.symmetry]                     # one AMD node, 64 cores
+julia = "1.13"                      # the project's floor, on Symmetry only
+time = "20:00"
+
+[site.trillium]
+time = "20:00"
+
+[site.fir]
+time = "20:00"
+
+[site.nibi]
+time = "20:00"
+
+# The whole tier under forced bounds checks, at one thread: the right-hand
+# side's kernel reads `@inbounds`, so this is the only place before a
+# merge, beyond the quick tier, where a stencil that walks out of its
+# block is caught. Every file in a process of its own, the
+# thread-independence test beside them.
+[[run]]
+label = "bounds"
+cmd = "test/runtests.jl"
+threads = 1
+julia_args = ["--check-bounds=yes"]
+vars = { TREE_TEST_CORES = "16" }
+
+# The whole tier on four threads: TreeAMR's threaded kernels and
+# IMEXRungeKutta's stage combination by owner, and the
+# thread-independence test against one thread.
+[[run]]
+label = "threads"
+cmd = "test/runtests.jl"
+threads = 4
+vars = { TREE_TEST_CORES = "40" }
+
+# One line a run, for `ci/gate.sh`: the run's last line says whether it
+# passed and how long it took.
+[after]
+cmd = "for d in $SIMLAUNCH_JOBDIRS; do echo \"gate $(basename \"$(dirname \"$d\")\"): $(grep -h '^TreeWaveGR tests, ' \"$d\"/output.log | tail -1)\"; done"

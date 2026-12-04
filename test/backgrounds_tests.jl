@@ -1,30 +1,6 @@
 # The backgrounds and their coefficients (`src/backgrounds.jl`,
 # `src/coefficients.jl`).
 
-# A spread of backgrounds in three dimensions: every SpacetimeMetrics wrapper
-# this package knows the chart map of, and the two model metrics.
-const BACKGROUNDS_3D = (
-    Minkowski(),
-    KerrSchild(1.0, 0.0),
-    KerrSchild(1.0, 0.6),
-    KerrSchild(1.0, 0.9),
-    translate(KerrSchild(1.0, 0.6), [0.0, 0.5, -0.25, 0.125]),
-    rotate(KerrSchild(1.0, 0.6), 0.3, 0.4, 0.5),
-    boost(KerrSchild(1.0, 0.0), [0.3, 0.0, 0.0]),
-    boost(KerrSchild(1.0, 0.0), [0.6, 0.0, 0.0]),
-    boost(KerrSchild(1.0, 0.6), [0.0, 0.42, 0.42]),
-    GaugeWave(0.1, 2.0),
-    SineShift(0.2, 2.0),
-    ShiftedMinkowski(0.4, 1.0),
-    MovingGrid(1.5, 0.5, 0.0),
-    ConstantShift([1.5, 0.25, -0.5]),
-    River(1.0),
-)
-
-# Points well away from every hole above (the holes sit within a few M of
-# the origin).
-const POINTS_3D = ((3.5, 1.25, 2.0), (-2.75, 3.0, -1.5), (1.5, -2.5, 3.25))
-
 @testset "Minkowski's coefficients are trivial: D=$D" for D in 1:3
     bg = Background{D}(Minkowski())
     c = wave_coefficients(bg, 0.25, ntuple(d -> 0.1d, D))

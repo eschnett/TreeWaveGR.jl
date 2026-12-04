@@ -1,40 +1,6 @@
 # The right-hand side, the integrator and the runs (`src/evolution.jl`,
 # `src/stepping.jl`, `src/initialdata.jl`).
 
-# The setup every test below starts from.
-function wave_setup(T, case; N, roots, q=4, refined=false, coefficients=:auto)
-    forest = wave_forest(T, case; N=N, roots=roots, refined=refined)
-    fs = state_fieldset(forest, q)
-    p = WaveProblem(fs, GhostSchedule(fs, wave_operators(q)), case; q=q,
-                    coefficients=coefficients)
-    return forest, fs, p
-end
-
-"""
-The right-hand side at the exact state at time `t`, against the exact time
-derivative of the state there (a sixth-order central difference in `t`, of
-the exact state, with step `1/64`): the truncation error of the spatial
-operator alone, with no time integration and no accumulation.
-"""
-function rhs_error(T, case; N, roots, q=4, t=1 // 4, refined=false, coefficients=:auto)
-    forest, fs, p = wave_setup(T, case; N=N, roots=roots, q=q, refined=refined,
-                               coefficients=coefficients)
-    tt = T(t)
-    u = exact_statevector(fs, case, tt)
-    du = similar(u)
-    wave_rhs!(du, u, p, tt)
-    δ = T(1 // 64)
-    w = derivative_weights(T, Val(6), Val(1))
-    dudt = zero(u)
-    for (k, j) in enumerate(-3:3)
-        j == 0 && continue
-        dudt .+= w[k] .* exact_statevector(fs, case, tt + j * δ)
-    end
-    dudt ./= δ
-    return (; err=volume_weighted_norm(fs, du .- dudt), h=minimum_spacing(T, forest),
-            scale=volume_weighted_norm(fs, dudt))
-end
-
 # Cases with an exact solution on every kind of background, each on a domain
 # that stays clear of every hole; the right-hand side's convergence on them
 # is the test of the operator, coefficient by coefficient.
