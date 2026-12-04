@@ -1,0 +1,50 @@
+# The gate's device half (TreeAMR's TESTING.md, "Gate, on a cluster"):
+# `device_tests.jl` on CUDA, on one GPU, beside `jobs/gate.toml`'s CPU
+# node, once in `Float64` and once in `Float32`. A Mac's Metal has no
+# hardware fp64, so the right-hand side, a solve and an adaptive run in
+# `Float64` on a device are tested here and nowhere else before a merge.
+# `ci/gate.sh` submits both; by hand:
+#
+#     simlaunch prepare <study> --site symmetry --spec jobs/gate-gpu.toml
+#     simlaunch submit <study> jobs/gate-gpu.toml --site symmetry
+#
+# Ten minutes of run time, twenty asked for.
+name = "gate-gpu"
+description = "TreeWaveGR's gate tier on CUDA: the device tests, Float64 and Float32"
+env = "test+cuda"                   # the suite's dependencies, and CUDA
+mode = "parallel"                   # two processes sharing the GPU and its host cores
+
+[vars]
+TREEWAVEGR_TEST_TIER = "gate"
+TREEWAVEGR_TEST_BACKEND = "cuda"
+
+[site.symmetry]                     # one H200 and its 8 host cores
+julia = "1.13"                      # see `jobs/gate.toml`
+time = "20:00"
+resources = { gpus = 1 }
+
+[site.trillium-gpu]                 # one H100
+time = "20:00"
+resources = { gpus = 1 }
+
+[site.fir]                          # one H100
+time = "20:00"
+resources = { gpus = 1 }
+
+# The file in one process an element type: each compiles its kernels for
+# its own type, which two processes share out.
+[[run]]
+label = "device-f64"
+cmd = "test/runtests.jl device_tests"
+threads = 2
+vars = { TREE_TEST_CORES = "2", TREEWAVEGR_TEST_T = "Float64" }
+
+[[run]]
+label = "device-f32"
+cmd = "test/runtests.jl device_tests"
+threads = 2
+vars = { TREE_TEST_CORES = "2", TREEWAVEGR_TEST_T = "Float32" }
+
+# One line a run, for `ci/gate.sh`, as in `jobs/gate.toml`.
+[after]
+cmd = "for d in $SIMLAUNCH_JOBDIRS; do echo \"gate $(basename \"$(dirname \"$d\")\"): $(grep -h '^TreeWaveGR tests, ' \"$d\"/output.log | tail -1)\"; done"

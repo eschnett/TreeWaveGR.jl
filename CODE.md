@@ -28,6 +28,7 @@ lists the holes as a ladder: static, then spinning, then moving.
 - [Extension points](#extension-points)
 - [Refinement and the driver](#refinement-and-the-driver)
 - [Precision, threads, devices](#precision-threads-devices)
+- [Tests](#tests)
 - [Measured results](#measured-results)
 - [Milestones](#milestones)
 - [Possible extensions](#possible-extensions)
@@ -542,7 +543,49 @@ is TreeGH's and TreeHydro's chunk loop:
   run on the device and compares them with the host. The device runs give
   the same mesh, and the same states to the type's precision. Set
   `TREEWAVEGR_TEST_BACKEND=metal` or `cuda` to run it on a device; it runs
-  on `CPU()` otherwise.
+  on `CPU()` otherwise. `TREEWAVEGR_TEST_T` chooses `Float32` or
+  `Float64`: `Float32` on Metal, which has no hardware `Float64`, and
+  `Float64` elsewhere unless set; the gate runs both on CUDA.
+
+## Tests
+
+The suite follows TreeAMR's `TESTING.md`: tiers, a core budget, the
+machine-wide lock, and the layout over processes, all from TreeAMR's
+shared test code (`test/shared/TreeTests.jl`), which `test/runtests.jl`
+includes from the TreeAMR it tests against (from TreeAMR 0.3.4, the
+bound `test/Project.toml` sets). `test/test_groups.jl` lists every test
+file with its weight and tier. Every test file runs on its own after
+`test/helpers/common.jl`, which holds the packages the tests use and
+what more than one file builds on: the three-dimensional backgrounds and
+their points, `wave_setup` and `rhs_error`, and the pulse with its
+criterion.
+
+| File | Alone, on the laptop |
+|---|---|
+| `stencils_tests.jl` | 2 s |
+| `backgrounds_tests.jl` | 11 s |
+| `exact_tests.jl` | 12 s |
+| `evolution_tests.jl` | 53 s |
+| `hole_tests.jl` | 22 s |
+| `driver_tests.jl` | 54 s |
+| `unified_tests.jl` | 23 s |
+| `type_tests.jl` | 42 s |
+| `device_tests.jl` | 19 s |
+| `threading_tests.jl` | 36 s, a subprocess at another thread count |
+
+**Tiers.** Every file is in the quick tier. The local run, the plain
+files in three processes of one thread and then the thread-independence
+test, took 111 s on the laptop on 2026-12-04 (the groups about 70 s
+each, the thread test 38 s), against a budget of five minutes. The gate tier adds the gate's runs: `jobs/gate.toml`,
+bounds-checked at one thread and on four threads, and
+`jobs/gate-gpu.toml`, the device tests on CUDA in `Float64` and
+`Float32`. There is no MPI test.
+
+Until 2026-12-04 `runtests.jl` included every file in one process (about
+2.5 minutes), and the files leaned on one another's definitions and on
+the packages `runtests.jl` loaded; a pull request ran it in two Linux
+cells, at one thread and at four. The four-thread run is the gate's and
+the schedule's now.
 
 ## Measured results
 
