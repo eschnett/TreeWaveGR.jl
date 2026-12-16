@@ -515,8 +515,10 @@ is TreeGH's and TreeHydro's chunk loop:
   and conversions are explicit. The suite runs `Float32`, `Float64`, and
   `Float32x2`, which is `BigFloat`'s twin for this purpose. MultiFloats has no
   transcendental functions, so the software type runs the algebraic case:
-  `ConstantShift` and `PolynomialWave`. Each type reproduces a `BigFloat`
-  run of the same case to its own precision. The host-side spellings
+  `ConstantShift` and `PolynomialWave`. Each type reproduces a `Float64x2`
+  run of the same case to its own precision. The reference was a `BigFloat`
+  run until TreeAMR 0.4, whose kernels are device code on the CPU too:
+  `BigFloat` is not a bits type, and no kernel can form a field set of it. The host-side spellings
   `ceilint`, `floorint` and `tofloat64` are in `src/precision.jl`.
 - **Threads.** There are no loops of this package's own. TreeAMR's kernels
   thread themselves, and IMEXRungeKutta combines stages by owner. The
@@ -527,7 +529,12 @@ is TreeGH's and TreeHydro's chunk loop:
   coefficients evaluated in another kernel — differ in the last place, and
   no test asks them not to.
 - **Devices.** Every per-point pass is a KernelAbstractions kernel on the
-  field set's backend:
+  field set's backend, and from TreeAMR 0.4 (KernelAbstractions 0.10) the
+  CPU is one more device: PoCL compiles the kernels below as device code
+  there, as Metal and CUDA do. Nothing here needed a change for it, since
+  every pass already ran on Metal; a kernel's `sqrt` or `exp` on the CPU is
+  PoCL's library, so host and kernel agree to rounding, as before. The
+  passes:
   - the right-hand side;
   - the speed;
   - the coefficient fill;
@@ -552,8 +559,8 @@ is TreeGH's and TreeHydro's chunk loop:
 The suite follows TreeAMR's `TESTING.md`: tiers, a core budget, the
 machine-wide lock, and the layout over processes, all from TreeAMR's
 shared test code (`test/shared/TreeTests.jl`), which `test/runtests.jl`
-includes from the TreeAMR it tests against (from TreeAMR 0.3.4, the
-bound `test/Project.toml` sets). `test/test_groups.jl` lists every test
+includes from the TreeAMR it tests against (TreeAMR 0.4, the bound
+`test/Project.toml` sets). `test/test_groups.jl` lists every test
 file with its weight and tier. Every test file runs on its own after
 `test/helpers/common.jl`, which holds the packages the tests use and
 what more than one file builds on: the three-dimensional backgrounds and

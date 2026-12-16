@@ -14,10 +14,11 @@ TreeWaveGR = "24b64e38-6007-432e-a01c-abae1aa0c36c"
 SpacetimeMetrics = {rev = "main", url = "https://github.com/eschnett/SpacetimeMetrics.jl"}
 TreeWaveGR = {path = ".."}
 
-# TreeAMR from 0.3.4: the tests include its shared test code,
-# `test/shared/TreeTests.jl`, which every release from 0.3.4 on ships; the
-# package itself needs only the root `Project.toml`'s bound.
+# TreeAMR 0.4, which compiles its kernels on the CPU as device code
+# (KernelAbstractions 0.10, PoCL); the tests include its shared test code,
+# `test/shared/TreeTests.jl`, which every release from 0.3.4 on ships.
 [compat]
 ForwardDiff = "1.3.3"
+KernelAbstractions = "0.10.9"
 MultiFloats = "3"
-TreeAMR = "0.3.4"
+TreeAMR = "0.4"
