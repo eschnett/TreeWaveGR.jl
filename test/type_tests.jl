@@ -5,10 +5,14 @@
 # (the coefficients need only `sqrt`) and the polynomial wave. Its error
 # against the exact solution is not rounding — RK4's stage order is one, and
 # the Dirichlet data depend on time — but it is the same run at every
-# precision, so each type must reproduce a `BigFloat` run of it to its own
+# precision, so each type must reproduce a `Float64x2` run of it to its own
 # precision. (The reference is rounded to `Float64` for the comparison, so
 # `Float32x2` is held to `1000 eps(Float32x2)`, about `1e-11`: far better than
-# `Float32` could do, and not quite at `Float32x2`'s own limit.)
+# `Float32` could do, and not quite at `Float32x2`'s own limit.) The reference
+# is `Float64x2`, not `BigFloat`, because TreeAMR's kernels run as device code
+# on the CPU (TreeAMR 0.4, PoCL), and `BigFloat` is not a bits type: a field
+# set of it cannot be formed in a kernel. Its 106 bits are far below the
+# `Float64` rounding of the comparison.
 
 function polynomial_run(T)
     case = WaveCase(Background{2}(ConstantShift([0.5, 0.25, 0.0])),
@@ -22,8 +26,8 @@ function polynomial_run(T)
 end
 
 const POLYNOMIAL_REFERENCE = let
-    fs, _, _, u1 = polynomial_run(BigFloat)
-    Float64.(u1)
+    fs, _, _, u1 = polynomial_run(Float64x2)
+    TreeWaveGR.tofloat64.(u1)
 end
 
 @testset "A run in $T is a run in $T" for T in (Float32, Float64, Float32x2)

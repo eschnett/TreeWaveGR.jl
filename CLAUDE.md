@@ -102,11 +102,20 @@ Metal has no `Float64`, so the device tests run in `Float32` there;
   arm64 run the pull request does not get, **and the gate before it is
   merged** ("Commands").
 - **The dependencies come from three places.** TreeAMR and TreeIOHDF5 are in
-  the General registry (`[compat]` `"0.3.3"`, the first with
-  `isunified`, and `"0.2.2"`, the first to accept it); SpacetimeMetrics
+  the General registry (`[compat]` `"0.4"`, which compiles its kernels
+  on the CPU as device code, and `"0.2.13"`, the first to accept it);
+  SpacetimeMetrics
   and IMEXRungeKutta are not, and are located by `[sources]` entries
   pointing at GitHub `main`. `Pkg.add` rewrites `Project.toml` and drops comments.
   The local checkouts in `~/src/jl/` are *not* what is tested.
+- **The CPU is a device.** From TreeAMR 0.4 (KernelAbstractions 0.10,
+  PoCL) every function TreeAMR calls in a kernel — the exact state, the
+  Dirichlet hook, the coefficient fill, the firing criterion, the RHS and
+  speed kernels — compiles as device code on `CPU()` too: no reduction
+  over a range (`sum(f, 1:D)`; use a tuple), no non-bits capture, no
+  allocation, no C call. Nor a non-bits element type: a field set of
+  `BigFloat` cannot be formed, so `test/type_tests.jl`'s reference run is
+  `Float64x2` (TreeAMR's `docs/src/migration04.md`).
 - **Sampled and analytic coefficients agree to rounding, not bit for bit.**
   The fill kernel and the RHS kernel are different compilations, and
   ForwardDiff's `muladd`s fuse differently in them. Do not write a test that
