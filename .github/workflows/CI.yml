@@ -79,7 +79,7 @@ jobs:
       # near its budget of ten. As in TreeAMR's CI.yml: restored here, and
       # saved after the tests even when they fail or run out of time, so
       # that a cold run still leaves its kernels behind.
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           path: ~/.cache/pocl
           key: pocl;job=${{ github.job }}-${{ strategy.job-index }};os=${{ runner.os }};${{ github.sha }}-${{ github.run_attempt }}
@@ -96,7 +96,7 @@ jobs:
         env:
           JULIA_NUM_THREADS: 1
           TREEWAVEGR_TEST_TIER: quick
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         if: always()
         with:
           path: ~/.cache/pocl
@@ -196,7 +196,7 @@ jobs:
       # near its budget of ten. As in TreeAMR's CI.yml: restored here, and
       # saved after the tests even when they fail or run out of time, so
       # that a cold run still leaves its kernels behind.
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           path: ~/.cache/pocl
           key: pocl;job=${{ github.job }}-${{ strategy.job-index }};os=${{ runner.os }};${{ github.sha }}-${{ github.run_attempt }}
@@ -210,7 +210,7 @@ jobs:
           JULIA_NUM_THREADS: ${{ matrix.threads }}
           TREEWAVEGR_TEST_TIER: gate
           TREE_TEST_CORES: ${{ matrix.cores }}
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         if: always()
         with:
           path: ~/.cache/pocl
