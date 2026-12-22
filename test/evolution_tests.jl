@@ -126,12 +126,21 @@ end
     case = WaveCase(Background{3}(boost(KerrSchild(1.0, 0.6), [0.3, 0, 0])),
                     StaticHole(1.0, 0.6); extents=((2.5, 4.5), (2.5, 4.5), (-1.0, 1.0)),
                     ε=0.1)
+    # A per-point allocation would scale with the points; what is measured
+    # must exclude what the CPU backend (KernelAbstractions' PoCL) does once.
+    # It compiles a kernel's unchecked variant at the kernel's second launch
+    # with a partial workgroup, and a closed block's 9³ points come in
+    # 9 × 7 workgroups: so two calls warm up. And it starts its thread team
+    # (compiling, 0.3 MB) at a launch its own timings pick, a later one or
+    # none at all: so the least of several calls is measured, which any
+    # per-point allocation would still be in.
     allocs = map((8, 16)) do N
         _, fs, p = wave_setup(Float64, case; N=N, roots=1)
         u = exact_statevector(fs, case, 0)
         du = similar(u)
         launch_rhs!(du, p, 0.0)
-        @allocated launch_rhs!(du, p, 0.0)
+        launch_rhs!(du, p, 0.0)
+        minimum(_ -> @allocated(launch_rhs!(du, p, 0.0)), 1:5)
     end
     # The same handful of launch bookkeeping at 8³ and at 16³ points.
     @test allocs[1] == allocs[2]
