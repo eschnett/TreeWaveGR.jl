@@ -13,12 +13,12 @@ See `CODE.md` for the design.
 module TreeWaveGR
 
 using ForwardDiff
+using HDF5 # loads TreeAMR's checkpoint extension; nothing here calls HDF5
 using KernelAbstractions
 using LinearAlgebra
 using SpacetimeMetrics
 using StaticArrays
 using TreeAMR
-using TreeIOHDF5
 
 import IMEXRungeKutta as IRK
 

@@ -1,5 +1,5 @@
 # Only the actions are watched: Dependabot has no Pkg ecosystem, and the
-# Julia dependencies are a registered `[compat]` floor (TreeAMR, TreeIOHDF5)
+# Julia dependencies are a registered `[compat]` floor (TreeAMR, HDF5)
 # or GitHub `main` through `[sources]` (SpacetimeMetrics, IMEXRungeKutta).
 version: 2
 updates:
