@@ -101,12 +101,12 @@ Metal has no `Float64`, so the device tests run in `Float32` there;
   So **run the local run before opening a pull request**, which is the
   arm64 run the pull request does not get, **and the gate before it is
   merged** ("Commands").
-- **The dependencies come from three places.** TreeAMR and TreeIOHDF5 are in
-  the General registry (`[compat]` `"0.4"`, which compiles its kernels
-  on the CPU as device code, and `"0.2.13"`, the first to accept it);
-  SpacetimeMetrics
-  and IMEXRungeKutta are not, and are located by `[sources]` entries
-  pointing at GitHub `main`. `Pkg.add` rewrites `Project.toml` and drops comments.
+- **The dependencies come from three places.** TreeAMR and HDF5 are in
+  the General registry (`[compat]` `"0.4.2"`, the first 0.4 release with
+  the checkpoint functions, and `"0.17"`, which this package loads only for
+  TreeAMR's checkpoint extension: do not remove it as unused);
+  SpacetimeMetrics and IMEXRungeKutta are not, and are located by
+  `[sources]` entries pointing at GitHub `main`. `Pkg.add` rewrites `Project.toml` and drops comments.
   The local checkouts in `~/src/jl/` are *not* what is tested.
 - **The CPU is a device.** From TreeAMR 0.4 (KernelAbstractions 0.10,
   PoCL) every function TreeAMR calls in a kernel — the exact state, the

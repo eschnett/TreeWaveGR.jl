@@ -496,8 +496,10 @@ is TreeGH's and TreeHydro's chunk loop:
 - **Chunk end times** are `c · chunk`, or `t_end` for the last, computed and
   never accumulated.
 
-**Checkpoints** (`src/checkpoint.jl`) go through TreeIOHDF5's
-`save_checkpoint`/`load_checkpoint`.
+**Checkpoints** (`src/checkpoint.jl`) go through TreeAMR's
+`save_checkpoint`/`load_checkpoint`. Their methods are in TreeAMR's HDF5
+extension, which `using HDF5` in `src/TreeWaveGR.jl` loads; nothing here
+calls HDF5 itself.
 
 - **What is stored.** The mesh, the state vector, the chunk index, and the
   step and regrid counts.
@@ -559,7 +561,7 @@ is TreeGH's and TreeHydro's chunk loop:
 The suite follows TreeAMR's `TESTING.md`: tiers, a core budget, the
 machine-wide lock, and the layout over processes, all from TreeAMR's
 shared test code (`test/shared/TreeTests.jl`), which `test/runtests.jl`
-includes from the TreeAMR it tests against (TreeAMR 0.4, the bound
+includes from the TreeAMR it tests against (TreeAMR 0.4.2, the bound
 `test/Project.toml` sets). `test/test_groups.jl` lists every test
 file with its weight and tier. Every test file runs on its own after
 `test/helpers/common.jl`, which holds the packages the tests use and
@@ -685,7 +687,7 @@ All on an Apple M3 Pro, `Float64`.
 | W1 | backgrounds, coefficients, exact solutions | done |
 | W2 | right-hand side, integrator, flat and curved convergence, threads, types | done |
 | W3 | hole cases (a = 0, 0.6, 0.9; v = 0.3, 0.6; a = 0.6 with v = 0.6), river, reflecting and rotating domains | done |
-| W4 | refinement criterion, driver, checkpoint and restart (TreeIOHDF5) | done |
+| W4 | refinement criterion, driver, checkpoint and restart | done |
 | W5 | device tests, benchmark | done |
 
 ## Possible extensions

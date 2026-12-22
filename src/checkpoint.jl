@@ -1,5 +1,5 @@
-# Checkpoint and restart, through TreeIOHDF5 (`CODE.md`, "Refinement and the
-# driver").
+# Checkpoint and restart, through TreeAMR's `save_checkpoint` and
+# `load_checkpoint` (`CODE.md`, "Refinement and the driver").
 #
 # A checkpoint is written at a chunk boundary, after the regrid: a fixed-step
 # integrator then holds nothing but `(t, u)`, and `t` is a function of the
@@ -32,7 +32,7 @@ end
     load_run(path; backend = CPU(), types = ()) -> (; forest, fs, u, data)
 
 Read a run written by [`save_run`](@ref). `types` names the element types
-TreeIOHDF5 cannot name on its own, such as `(Float32x2,)`. The field set's
+TreeAMR cannot name on its own, such as `(Float32x2,)`. The field set's
 ghosts are not filled; the next right-hand side fills them.
 """
 function load_run(path::AbstractString; backend=CPU(), types=())
