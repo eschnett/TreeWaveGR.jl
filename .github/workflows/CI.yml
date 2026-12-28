@@ -3,24 +3,31 @@ name: CI
 # The two GitHub runs of TreeAMR's TESTING.md, which holds the rules for
 # every Tree* repository. A pull request and a push to `main` run the
 # quick tier on Linux, bounds checks forced, in two jobs of at most ten
-# minutes: what GitHub adds to the laptop's run and the cluster's gate is
-# a clean environment resolved from the registry, and x86-64 Linux under
-# `--check-bounds=yes`. The schedule runs the gate tier: daily when `main`
-# changed in the last day, and every Monday regardless, for what changes
-# without a push here (the registry, and the dependencies taken from
-# `main` through `[sources]`). macOS and coverage are the schedule's.
-# Markdown and `docs/` changes run nothing: no test reads them. Tags are
-# not tested: a release tags a commit that has already passed on `main`.
+# minutes: what GitHub adds to the laptop's run and the cluster's gate
+# is a clean environment resolved from the registry, and x86-64 Linux
+# under `--check-bounds=yes`. The schedule runs the gate tier: daily
+# when `main` changed since the last scheduled run, and every Monday
+# regardless, for what changes without a push here (the registry, and
+# the dependencies taken from `main` through `[sources]`). macOS and
+# coverage are the schedule's. Markdown and `docs/` changes run nothing:
+# no test reads them. Tags are not tested: a release tags a commit that
+# has already passed on `main`.
 on:
   push:
     branches: [main]
     paths-ignore: ["**.md", "docs/**"]
   pull_request:
     paths-ignore: ["**.md", "docs/**"]
-  # The Tree* repositories are staggered by 20 minutes so that their macOS
-  # cells do not queue behind each other (five run at once per account).
+  # The Tree* repositories are staggered by 20 minutes so that their
+  # macOS cells do not queue behind each other (five run at once per
+  # account). The hour keeps them out of 10:00 to 19:00 UTC, when half
+  # of the macOS cells were never assigned a runner; GitHub starts a
+  # scheduled run 5 to 11 hours late (TreeAMR's TESTING.md, "Scheduled,
+  # on GitHub"). The weekly run has a line of its own, since a run that
+  # starts that late cannot tell from the date whether it is Monday's.
   schedule:
-    - cron: "0 7 * * *"
+    - cron: "0 19 * * 0,2-6"
+    - cron: "0 19 * * 1"
   workflow_dispatch:
     inputs:
       run:
@@ -102,25 +109,35 @@ jobs:
           path: ~/.cache/pocl
           key: pocl;job=${{ github.job }}-${{ strategy.job-index }};os=${{ runner.os }};${{ github.sha }}-${{ github.run_attempt }}
 
-  # Whether the scheduled run has anything to test: on a Monday always,
-  # on other days only if `main` got a commit in the last day (25 hours,
-  # for the schedule's jitter).
+  # Whether the scheduled run has anything to test: Monday's always, the
+  # other days' only if `main` is not at the commit of the scheduled run
+  # before it, which either tested that commit or found it tested. The
+  # commit's age would not do: GitHub's delay changes from day to day,
+  # by more than an hour, and a commit could fall between two runs. If
+  # GitHub does not answer, the run goes ahead.
   changed:
     name: Scheduled - anything new?
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.run == 'scheduled')
     runs-on: ubuntu-latest
     outputs:
       run: ${{ steps.check.outputs.run }}
+    permissions:
+      actions: read
     steps:
-      - uses: actions/checkout@v7
       - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEEKLY: ${{ endsWith(github.event.schedule, '* 1') }}
         run: |
-          if [ "${{ github.event_name }}" != schedule ] || [ "$(date -u +%u)" = 1 ] ||
-             [ -n "$(git log -1 --since='25 hours ago' --format=%h)" ]; then
+          runs="repos/$GITHUB_REPOSITORY/actions/workflows/CI.yml/runs?event=schedule&per_page=20"
+          last=$(gh api "$runs" --jq "[.workflow_runs[] | select(.id < $GITHUB_RUN_ID)][0].head_sha // empty") || last=
+          echo "This commit: $GITHUB_SHA; the last scheduled run's: ${last:-unknown}"
+          if [ "$GITHUB_EVENT_NAME" != schedule ] || [ "$WEEKLY" = true ] ||
+             [ "$last" != "$GITHUB_SHA" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "No commit on main in the last day, and it is not Monday: nothing to run."
+            echo "main has not changed since the last scheduled run, and this is not Monday's: nothing to run."
           fi
 
   # The gate tier on GitHub's runners: bounds checks forced on Linux at one
