@@ -95,11 +95,11 @@ Metal has no `Float64`, so the device tests run in `Float32` there;
   `VERSION` checks or shims for anything older.
 - **A pull request and a push to `main` run the quick tier** on Linux,
   bounds checks forced, in two jobs (the plain files, and the
-  thread-independence test); the gate tier, macOS (arm64) and coverage
-  run on a schedule, daily when `main` changed and every Monday, and
+  thread-independence test); the gate tier and coverage run on a
+  schedule, on Linux too, daily when `main` changed and every Monday, and
   Markdown-only changes and tags run nothing (TreeAMR's `TESTING.md`).
   So **run the local run before opening a pull request**, which is the
-  arm64 run the pull request does not get, **and the gate before it is
+  only arm64 and macOS run there is, **and the gate before it is
   merged** ("Commands").
 - **The dependencies come from three places.** TreeAMR and HDF5 are in
   the General registry (`[compat]` `"0.4.2"`, the first 0.4 release with
