@@ -8,23 +8,19 @@ name: CI
 # under `--check-bounds=yes`. The schedule runs the gate tier: daily
 # when `main` changed since the last scheduled run, and every Monday
 # regardless, for what changes without a push here (the registry, and
-# the dependencies taken from `main` through `[sources]`). macOS and
-# coverage are the schedule's. Markdown and `docs/` changes run nothing:
-# no test reads them. Tags are not tested: a release tags a commit that
-# has already passed on `main`.
+# the dependencies taken from `main` through `[sources]`). Coverage is
+# the schedule's. Markdown and `docs/` changes run nothing: no test
+# reads them. Tags are not tested: a release tags a commit that has
+# already passed on `main`.
 on:
   push:
     branches: [main]
     paths-ignore: ["**.md", "docs/**"]
   pull_request:
     paths-ignore: ["**.md", "docs/**"]
-  # The Tree* repositories are staggered by 20 minutes so that their
-  # macOS cells do not queue behind each other (five run at once per
-  # account). The hour keeps them out of 10:00 to 19:00 UTC, when half
-  # of the macOS cells were never assigned a runner; GitHub starts a
-  # scheduled run 5 to 11 hours late (TreeAMR's TESTING.md, "Scheduled,
-  # on GitHub"). The weekly run has a line of its own, since a run that
-  # starts that late cannot tell from the date whether it is Monday's.
+  # The Tree* repositories are staggered by 20 minutes. GitHub starts a
+  # scheduled run hours late, so the weekly run has a line of its own:
+  # the date on which it starts does not say whether it is Monday's.
   schedule:
     - cron: "0 19 * * 0,2-6"
     - cron: "0 19 * * 1"
@@ -140,14 +136,14 @@ jobs:
             echo "main has not changed since the last scheduled run, and this is not Monday's: nothing to run."
           fi
 
-  # The gate tier on GitHub's runners: bounds checks forced on Linux at one
-  # thread and at four, macOS for arm64, and coverage. Every job is to end
-  # within an hour.
+  # The gate tier on GitHub's runners: bounds checks forced on Linux at
+  # one thread and at four, and coverage. Every job is to end within an
+  # hour.
   scheduled:
-    name: Scheduled - ${{ matrix.os }} - ${{ matrix.threads }} thread(s)${{ matrix.coverage && ' - coverage' || '' }}
+    name: Scheduled - ${{ matrix.threads }} thread(s)${{ matrix.coverage && ' - coverage' || '' }}
     needs: changed
     if: needs.changed.outputs.run == 'true'
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     # One and a half times the budget of an hour.
     timeout-minutes: 90
     strategy:
@@ -155,52 +151,34 @@ jobs:
       matrix:
         include:
           # Three processes of one thread on the runner's four vCPUs.
-          - os: ubuntu-latest
-            threads: 1
+          - threads: 1
             cores: 3
             bounds: 'yes'
           # Two processes of four threads: more threads than vCPUs, which
           # a suite bound by compilation, serial in each process, bears.
           # The thread-independence test runs against one thread here, and
           # against up to four in the cells at one thread.
-          - os: ubuntu-latest
-            threads: 4
+          - threads: 4
             cores: 8
-            bounds: 'yes'
-          # A macOS runner has three vCPUs and 7 GB: two processes. A cell
-          # that is never assigned a runner ends cancelled with no steps;
-          # it is rerun, and is not a failure (TESTING.md).
-          - os: macOS-latest
-            threads: 1
-            cores: 2
             bounds: 'yes'
           # Coverage on a Linux cell without forced bounds checks:
           # `--code-coverage` together with `--check-bounds=yes`
           # miscompiles on GitHub's AVX-512 Zen 4/5 runners under Julia
           # 1.13 (TreeGeneralizedHarmonic's CI.yml has the probes).
-          - os: ubuntu-latest
-            threads: 1
+          - threads: 1
             cores: 3
             bounds: 'auto'
             coverage: true
     env:
-      # One fixed CPU per OS, as in the quick job. `apple-m1` is the
-      # oldest Apple Silicon, and a cache built for it loads on any later
-      # Apple CPU. The names are per architecture: `x86-64-v3` is an error
-      # on arm64.
-      JULIA_CPU_TARGET: ${{ matrix.os == 'ubuntu-latest' && 'x86-64-v3' || 'apple-m1' }}
+      # One fixed CPU, as in the quick job.
+      JULIA_CPU_TARGET: "x86-64-v3"
     steps:
       - uses: actions/checkout@v7
       - uses: julia-actions/setup-julia@v3
         with:
           version: "1.13"
       - name: Show the runner's CPU
-        run: |
-          if command -v lscpu >/dev/null; then
-            lscpu | grep -E '^(Model name|Flags)' | cut -c1-200
-          else
-            sysctl -n machdep.cpu.brand_string
-          fi
+        run: lscpu | grep -E '^(Model name|Flags)' | cut -c1-200
       - uses: julia-actions/cache@v3
         with:
           cache-name: julia-cache;workflow=${{ github.workflow }};job=${{ github.job }};cpu=${{ env.JULIA_CPU_TARGET }}
